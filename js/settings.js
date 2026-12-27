@@ -39,7 +39,7 @@ const SETTINGS = {
   },
   // Boden: Anteil der Kacheln mit Details (Krebs, Seestern, Pilze ...), 0 bis 1.
   terrain: {
-    detailChance: 0.3,
+    detailChance: 0.15,
     // Bergtextur: Zeile im Blatt (Höhe in Pixeln) für tiefe / hohe Lagen.
     mountainRowLow: 128,
     mountainRowHigh: 144,
