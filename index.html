@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Interstellar Empires</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<section id="menu">
+<div class="menu-solar" aria-hidden="true">
+<div class="menu-orbits"><i class="menu-orbit orbit-1"></i><i class="menu-orbit orbit-2"></i><i class="menu-orbit orbit-3"></i><i class="menu-orbit orbit-4"></i></div>
+<img class="menu-sun" src="textures/planeten_hd/Sonne.png" alt="">
+<img class="menu-planet menu-earth" src="textures/planeten_hd/Erde.png" alt="">
+<img class="menu-planet menu-mars" src="textures/planeten_hd/Mars.png" alt="">
+<img class="menu-planet menu-jupiter" src="textures/planeten_hd/Jupiter.png" alt="">
+<img class="menu-planet menu-saturn" src="textures/planeten_hd/Saturn.png" alt="">
+</div>
+<div class="menu-brand"><h1>Interstellar<br>Empires</h1><div class="menu-divider"><i></i><span>✦</span><i></i></div></div>
+<nav class="menu-actions" aria-label="Hauptmenü">
+<button id="play"><span class="menu-icon" aria-hidden="true">▶</span><span>Spielen</span><span class="menu-arrow" aria-hidden="true">›</span></button>
+<button id="testPlanetsOpen"><span class="menu-icon" aria-hidden="true">⌖</span><span>Dev-Menü</span><span class="menu-arrow" aria-hidden="true">›</span></button>
+</nav>
+<button id="wipe"><span class="menu-icon" aria-hidden="true">▣</span><span>Speicher<br>löschen</span></button>
+</section>
+<section id="testPlanets" hidden><div class="test-sheet">
+<h2>Dev-Menü</h2><div id="cheats"></div><p>Planet testen:</p>
+<div id="testChoices"></div><button id="testBack">Zurück zum Menü</button></div></section>
+<section id="system" hidden><div id="orbits"></div><aside id="card" hidden></aside>
+<div class="row"><button id="back">Menü</button></div></section>
+<section id="galaxy" hidden><h2 id="gtitle">Galaxie</h2></section>
+<section id="hud" hidden><button id="labbox" title="Forschung (T)"></button><ul id="res"></ul><div id="quest"></div>
+<footer><div id="info"></div><div id="build"><nav id="tabs"></nav><nav id="bar"></nav></div></footer><div id="tip" hidden></div><div id="trans" role="dialog" aria-label="Transport-Station" hidden></div><div id="store" role="dialog" aria-label="Lager" hidden></div>
+<div id="research" hidden><div class="sheet"><header><h3>Forschung</h3><p id="labs"></p><button id="researchClose">Schließen (T)</button></header><div id="tree"></div></div></div></section>
+<script src="js/settings.js"></script>
+<script src="js/settings_systeme.js"></script>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/deko.js"></script>
+<script src="js/fusion.js"></script>
+<script src="js/game.js"></script>
+<script src="js/baumenue.js"></script>
+<script src="js/transport.js"></script>
+<script src="js/transport_ui.js"></script>
+<script src="js/lager_ui.js"></script>
+<script src="js/dev.js"></script>
+<script src="js/bau.js"></script>
+<script src="js/energie.js"></script>
+<script src="js/vorschau.js"></script>
+<script src="js/forschung.js"></script>
+<script src="js/menu.js"></script>
+</body>
+</html>
