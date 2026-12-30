@@ -1,6 +1,6 @@
 // Lager-Menü: Bestand, Raten, Limits und Entsorgen für den aktuellen Planeten. Werte: SETTINGS.storageMenu
 let storeTimer = 0;
-const RES_COLORS = { wood: "#b5713c", stone: "#9a9ca8", iron: "#c9d2e0", gold: "#ffc820", gear: "#9a6fd8", steel: "#4f86b0", crystal: "#6ff0ff" };
+const RES_COLORS = { wood: "#b5713c", stone: "#9a9ca8", iron: "#c9d2e0", gold: "#ffc820", copper: "#d9773f", circuit: "#39b878", gear: "#9a6fd8", steel: "#4f86b0", crystal: "#6ff0ff" };
 function openStorage() {
   const box = $("store"), planet = S.planet, M = SETTINGS.storageMenu, T = SETTINGS.transportMenu;
   const stock = r => S.res[planet][r] || 0, limits = S.limits[planet];

@@ -21,7 +21,8 @@ const sheetName=(k,dir=3)=>textureOf(k)+(BUILDINGS[k].directions?"_"+DIR_NAMES[d
 const has=(S,k)=>Object.values(S.b).some(p=>Object.values(p).some(b=>b.k===k&&!b.done));
 const QUESTS=[
   ["Baue ein Holzwerk",S=>has(S,"wood")],["Baue ein Steinwerk",S=>has(S,"stone")],
-  ["Baue ein Eisenwerk",S=>has(S,"iron")],["Baue eine Zahnradfabrik",S=>has(S,"gear")],
+  ["Baue ein Eisenwerk",S=>has(S,"iron")],["Baue ein Kupferwerk",S=>has(S,"copper")],["Erforsche Elektronik und baue eine Elektronikfabrik",S=>has(S,"elektronik")],
+  ["Baue eine Zahnradfabrik",S=>has(S,"gear")],
   ["Baue ein Stahlwerk",S=>has(S,"steel")],["Baue den Raketenstartplatz (braucht Gold)",S=>has(S,"rocket")],
   ["Lande auf dem Mars und baue einen Kristallbohrer",S=>has(S,"crystal")],["Sammle 100 Kristall",S=>Object.values(S.res).some(v=>v.crystal>=100)]
 ];

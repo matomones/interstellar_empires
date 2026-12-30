@@ -30,7 +30,7 @@ function sendRocket(from, pad, to, wanted) {
     if (v > 0) { cargo[r] = v; room -= v; if (!S.cheats.res) S.res[from][r] -= v }
   }
   if (!Object.keys(cargo).length) return false;
-  S.transports.push({ from, pad, to, cargo, arrive: Date.now() + (S.cheats.instant ? 0 : (SETTINGS.transport.seconds + SETTINGS.rocket.countdownSeconds) * 1000) });
+  S.transports.push({ from, pad, to, cargo, arrive: Date.now() + (S.cheats.instant ? 0 : (SETTINGS.transport.seconds / bonus("transport") + SETTINGS.rocket.countdownSeconds) * 1000) });
   if (playing && from === S.planet) startLaunch(from, pad);
   save(); return true;
 }

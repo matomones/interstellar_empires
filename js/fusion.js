@@ -93,17 +93,57 @@ function werke(planet) {
   }
   const result = { list, byKey }; werkCache.set(planet, result); return result;
 }
+// Werke werden in Blöcken von 8x8 Feldern fertig zusammengesetzt und dann nur noch kopiert
+const BLOCK = 8, werkBlocks = new Map(), werkIds = new WeakMap();
+let werkCount = 0;
+function werkBlock(w, ebenen, frame, bx, by, px) {
+  if (!werkIds.has(w)) werkIds.set(w, ++werkCount);
+  const key = werkIds.get(w) + ":" + frame + ":" + px + ":" + bx + "," + by;
+  let c = werkBlocks.get(key);
+  if (c !== undefined) return c;
+  if (!w.parts) w.parts = [];
+  let parts = w.parts[frame];
+  if (!parts) {
+    // Jede Ebene in alle Blöcke einsortieren, die sie berührt (Reihenfolge bleibt)
+    parts = w.parts[frame] = new Map();
+    for (const e of ebenen) for (let j = Math.floor(e.y / 48 / BLOCK); j <= Math.floor((e.y + e.sh - 1) / 48 / BLOCK); j++)
+      for (let i = Math.floor(e.x / 48 / BLOCK); i <= Math.floor((e.x + e.sw - 1) / 48 / BLOCK); i++) {
+        const id = i + "," + j; if (!parts.has(id)) parts.set(id, []); parts.get(id).push(e);
+      }
+  }
+  const list = parts.get(bx + "," + by);
+  let complete = true;
+  c = null;
+  if (list) {
+    c = document.createElement("canvas"); c.width = c.height = BLOCK * px;
+    const o = c.getContext("2d"), k = px / 48; o.imageSmoothingEnabled = false;
+    for (const e of list) {
+      const i = img("gebaeude/fusion/" + (e.datei === "band" ? "band" : textureOf(w.k) + "/" + e.datei));
+      if (i) o.drawImage(i, e.sx, e.sy, e.sw, e.sh, (e.x - bx * BLOCK * 48) * k, (e.y - by * BLOCK * 48) * k, e.sw * k, e.sh * k);
+      else complete = false;
+    }
+  }
+  if (complete) {
+    werkBlocks.set(key, c);
+    if (werkBlocks.size > 700) werkBlocks.delete(werkBlocks.keys().next().value);
+  }
+  return c;
+}
 function zeichneWerke(now) {
   for (const w of werke(S.planet).list) {
     if (w.felder.length < 2) continue;
+    // Werke außerhalb des Bildschirms ganz überspringen
+    if (!w.box) w.box = w.felder.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x + 1), Math.max(b[3], y + 1)], [Infinity, Infinity, -Infinity, -Infinity]);
+    const u = zoom * w.size / 9, ox = W / 2 - camX * zoom, oy = H / 2 - camY * zoom;
+    if (ox + w.box[0] * u > W || oy + (w.box[1] - 1) * u > H || ox + w.box[2] * u < 0 || oy + (w.box[3] + 1) * u < 0) continue;
     const speed = outputFactor(S.planet, BUILDINGS[w.k]), frame = speed ? Math.floor(now * speed / 180) % 4 : 0;
     const ebenen = w.frames[frame] ||= zeichneWerk(w.felder, SETTINGS.fusion.color[w.k] || 0, frame);
-    const u = zoom * w.size / 9;
-    for (const e of ebenen) {
-      const x = W / 2 - camX * zoom + e.x / 48 * u, y = H / 2 - camY * zoom + e.y / 48 * u, bw = e.sw / 48 * u, bh = e.sh / 48 * u;
-      if (x > W || y > H || x + bw < 0 || y + bh < 0) continue;
-      const i = img("gebaeude/fusion/" + (e.datei === "band" ? "band" : textureOf(w.k) + "/" + e.datei));
-      if (i) g.drawImage(i, e.sx, e.sy, e.sw, e.sh, x, y, bw + .5, bh + .5);
+    const size = u * BLOCK, px = Math.max(4, Math.min(48, Math.ceil(u * (devicePixelRatio || 1))));
+    const x0 = Math.max(Math.floor(w.box[0] / BLOCK), Math.floor(-ox / size)), x1 = Math.min(Math.floor(w.box[2] / BLOCK), Math.floor((W - ox) / size));
+    const y0 = Math.max(Math.floor((w.box[1] - 1) / BLOCK), Math.floor(-oy / size)), y1 = Math.min(Math.floor((w.box[3] + 1) / BLOCK), Math.floor((H - oy) / size));
+    for (let y = y0; y <= y1; y++)for (let x = x0; x <= x1; x++) {
+      const c = werkBlock(w, ebenen, frame, x, y, px);
+      if (c) g.drawImage(c, ox + x * size, oy + y * size, size + .5, size + .5);
     }
   }
 }

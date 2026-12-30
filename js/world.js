@@ -107,9 +107,20 @@ function makeTile(x,y,planet,seed,resolution=1){
   }
   return look(shade/2);
 }
-const cache=new Map();
+// Zwischenspeicher mit Zahlen als Schlüssel (deutlich schneller als zusammengesetzte Texte)
+const tileCache={maps:new Map(),count:0,planet:null,seed:null,res:null,map:null};
 function tileAt(x,y,planet,seed,resolution=1){
-  const key=planet+seed+":"+resolution+":"+x+","+y;let t=cache.get(key);
-  if(!t){if(cache.size>2e5)cache.clear();cache.set(key,t=makeTile(x,y,planet,seed,resolution))}
+  const c=tileCache;
+  if(planet!==c.planet||seed!==c.seed||resolution!==c.res){
+    const id=planet+seed+":"+resolution;let m=c.maps.get(id);
+    if(!m)c.maps.set(id,m=new Map());
+    c.planet=planet;c.seed=seed;c.res=resolution;c.map=m;
+  }
+  const key=(x+32768)*65536+(y+32768);let t=c.map.get(key);
+  if(!t){
+    t=makeTile(x,y,planet,seed,resolution);
+    if(++c.count>2e5){c.maps.clear();c.count=1;c.map=new Map();c.maps.set(planet+seed+":"+resolution,c.map)}
+    c.map.set(key,t);
+  }
   return t;
 }

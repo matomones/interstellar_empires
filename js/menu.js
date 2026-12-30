@@ -106,6 +106,7 @@ function zoomSystem(f,x,y,retarget=true){
     landingTarget=locked(focus.p)?null:focus;
   }else landingTarget=null;
 }
+let painted=0;
 function orbit(t){
   requestAnimationFrame(orbit);
   // Nur in der Gesamtansicht drehen sich die Planeten weiter
@@ -113,11 +114,13 @@ function orbit(t){
   if(sz<=1.05)clock+=dt;before=t;
   if($("system").hidden)return;
   // Höchstens ein Planet pro Bild, damit nichts ruckelt
-  const next=planets.find(o=>o.dirty);
+  // Reihum, damit ein noch ladender Planet die anderen nicht blockiert
+  let next=null;
+  for(let i=1;i<=planets.length&&!next;i++){const o=planets[(painted+i)%planets.length];if(o.dirty){next=o;painted=(painted+i)%planets.length}}
   if(next){
     const ready=paintPlanet(next.b.firstChild,next.k);
     next.dirty=false;
-    if(!ready)setTimeout(()=>{next.dirty=true},0);
+    if(!ready)setTimeout(()=>{next.dirty=true},pool.active?150:0);
   }
   const zoomEase=1-Math.exp(-dt/100);
   sz+=(targetSz-sz)*zoomEase;
@@ -183,9 +186,12 @@ $("back").onclick=()=>show("menu");
 $("wipe").onclick=()=>{
   const label=$("wipe").lastChild;
   if(Date.now()>armed){armed=Date.now()+3000;label.textContent="Nochmal tippen";return}
-  armed=0;S=fresh();terrainRenderCache.clear();pendingTerrainTiles.clear();buildingMaps.clear();gridIndex.clear();buildingGroupsCache.clear();buildingTileCaches.clear();werkCache.clear();supplyCache.clear();energyCache.clear();effects.length=0;terrains.clear();planets.forEach(o=>o.dirty=true);save();label.textContent="Gelöscht";
+  armed=0;S=fresh();terrainRenderCache.clear();pendingTerrainTiles.clear();buildingMaps.clear();gridIndex.clear();buildingGroupsCache.clear();buildingTileCaches.clear();werkBlocks.clear();deckCache.clear();coverageCache.clear();werkCache.clear();supplyCache.clear();energyCache.clear();effects.length=0;terrains.clear();planets.forEach(o=>o.dirty=true);save();label.textContent="Gelöscht";
 };
 let last=Date.now(),n=0;
 setInterval(()=>{const now=Date.now();produce(Math.min((now-last)/1000,SETTINGS.gameplay.maxProductionCatchUpSeconds));last=now;if(playing)ui();if(++n%SETTINGS.gameplay.saveEveryTicks===0)save()},SETTINGS.gameplay.resourceTickMs);
-addEventListener("pagehide",save);
+addEventListener("pagehide",saveNow);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)saveNow()});
+// Planeten schon im Hauptmenü vorberechnen
+if(pool.active)for(const o of visible())terrain(o.k);
 draw();requestAnimationFrame(orbit);

@@ -13,24 +13,24 @@ const SYSTEMS = {
   sonnensystem: {
     name: "Sonnensystem", x: 48, y: 55, sizeFactor: 1, planets: {
       merkur: {
-        seedOffset: 0, au: 0.39, type: "Gesteinsplanet", sizeClass: "Miniterran", data: { Temperatur: "167 °C", Schwerkraft: "3,7 m/s²", Tageslänge: "176 Tage" }, resources: { stone: 80, iron: 150, gold: 60 },
+        seedOffset: 0, au: 0.39, type: "Gesteinsplanet", sizeClass: "Miniterran", data: { Temperatur: "167 °C", Schwerkraft: "3,7 m/s²", Tageslänge: "176 Tage" }, resources: { stone: 80, iron: 150, copper: 90, gold: 60 },
         ground: "merkur", biomeColors: ["#3b2c2a", "#a9a49c"], rockColor: "#3f3d3b", craters: .4, pebbles: true, deko: ["fels_merkur", "fels_merkur", "saeule_merkur"],
         name: "Merkur", img: "Merkur", orbit: 0.16, size: 24, radius: 28, needsRocket: true,
         colors: ["#4a4a4a", "#555555", "#606060", "#6b6b6b", "#8a8580", "#767676", "#828282", "#8e8e8e", "#a3a3a3", "#bcbcbc"]
       },
       venus: {
-        seedOffset: 99, au: 0.72, type: "Gesteinsplanet", sizeClass: "Terran", data: { Temperatur: "464 °C", Schwerkraft: "8,9 m/s²", Tageslänge: "117 Tage" }, resources: { stone: 100, iron: 70, gold: 120 },
+        seedOffset: 99, au: 0.72, type: "Gesteinsplanet", sizeClass: "Terran", data: { Temperatur: "464 °C", Schwerkraft: "8,9 m/s²", Tageslänge: "117 Tage" }, resources: { stone: 100, iron: 70, copper: 80, gold: 120 },
         ground: "venus", biomeColors: ["#8a2a10", "#c9b23a"], rockColor: "#5c3a1c", bands: { swirl: 16, width: 5 }, deko: ["wolke_venus_hell", "wolke_venus_dunkel", "kristall_venus"],
         gas: true, name: "Venus", img: "Venus", orbit: 0.26, size: 32, radius: 44, needsRocket: true,
         colors: ["#7a4e12", "#8c5c16", "#9e6a1a", "#b0781f", "#e0b866", "#c08a2c", "#cc9838", "#d8a748", "#a8702a", "#8a5520"]
       },
       erde: {
-        seedOffset: 198, au: 1, type: "Gesteinsplanet", sizeClass: "Terran", data: { Temperatur: "15 °C", Schwerkraft: "9,8 m/s²", Tageslänge: "24 Stunden" }, resources: { wood: 100, stone: 100, iron: 100, gold: 100 },
+        seedOffset: 198, au: 1, type: "Gesteinsplanet", sizeClass: "Terran", data: { Temperatur: "15 °C", Schwerkraft: "9,8 m/s²", Tageslänge: "24 Stunden" }, resources: { wood: 100, stone: 100, iron: 100, copper: 100, gold: 100 },
         earth: true, ground: "erde",
         name: "Erde", img: "Erde", orbit: 0.36, size: 36, radius: 56
       },
       mars: {
-        seedOffset: 297, au: 1.52, type: "Gesteinsplanet", sizeClass: "Subterran", data: { Temperatur: "−65 °C", Schwerkraft: "3,7 m/s²", Tageslänge: "24,7 Stunden" }, resources: { stone: 90, iron: 130, crystal: 100 },
+        seedOffset: 297, au: 1.52, type: "Gesteinsplanet", sizeClass: "Subterran", data: { Temperatur: "−65 °C", Schwerkraft: "3,7 m/s²", Tageslänge: "24,7 Stunden" }, resources: { stone: 90, iron: 130, copper: 120, crystal: 100 },
         ground: "mars", biomeColors: ["#d08a48", "#6e2a1e"], rockColor: "#6a2c1e", craters: .75, pebbles: true, polarCaps: { color: "#f1e6de", from: .92 }, deko: ["fels_mars", "fels_mars", "saeule_mars", "kristall_mars"],
         name: "Mars", img: "Mars", orbit: 0.46, size: 30, radius: 44, needsRocket: true,
         colors: ["#5a1f16", "#6e271a", "#83301e", "#983b23", "#c98452", "#b04a28", "#bd5a2f", "#c86a38", "#8d6f66", "#b39a91"]
@@ -77,7 +77,7 @@ const SYSTEMS = {
     name: "Alpha Centauri", x: 70, y: 35, planets:
     {
       merkur2: {
-        seedOffset: 0, au: 0.39, type: "Gesteinsplanet", sizeClass: "Miniterran", data: { Temperatur: "167 °C", Schwerkraft: "3,7 m/s²", Tageslänge: "176 Tage" }, resources: { stone: 80, iron: 150, gold: 60 },
+        seedOffset: 0, au: 0.39, type: "Gesteinsplanet", sizeClass: "Miniterran", data: { Temperatur: "167 °C", Schwerkraft: "3,7 m/s²", Tageslänge: "176 Tage" }, resources: { stone: 80, iron: 150, copper: 90, gold: 60 },
         ground: "merkur", biomeColors: ["#3b2c2a", "#a9a49c"], rockColor: "#3f3d3b", craters: .4, pebbles: true, deko: ["fels_merkur", "fels_merkur", "saeule_merkur"],
         name: "Merkur", img: "Merkur", orbit: 0.16, size: 24, radius: 28, needsRocket: true,
         colors: ["#4a4a4a", "#555555", "#606060", "#6b6b6b", "#8a8580", "#767676", "#828282", "#8e8e8e", "#a3a3a3", "#bcbcbc"]

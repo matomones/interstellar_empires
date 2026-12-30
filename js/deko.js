@@ -92,29 +92,34 @@ function pixel(wx, wy, p, s) {
   return tint(c, f);
 }
 const chunks = new Map();
+function drawCell(o, v, x, y, s, i, j, part) {
+  if (!Array.isArray(v)) {
+    const image = img(v.t.texture);
+    if (image && part > 1) {
+      const sx = variant(Math.floor(x * 12 + (i + .5) / 4), Math.floor(y * 12 + (j + .5) / 4), s) * 16;
+      o.drawImage(image, sx + i % 4 * 4, v.t.sy + j % 4 * 4, 4, 4, i * part, j * part, part, part);
+      if (Math.abs(v.f - 1) > .03) {
+        o.fillStyle = v.f < 1 ? `rgba(0,0,0,${1 - v.f})` : `rgba(255,255,255,${(v.f - 1) * .5})`;
+        o.fillRect(i * part, j * part, part, part);
+      }
+      return true;
+    }
+    o.fillStyle = `rgb(${v.c.map(Math.round)})`; o.fillRect(i * part, j * part, part, part);
+    return !!image;
+  }
+  o.fillStyle = `rgb(${v.map(Math.round)})`; o.fillRect(i * part, j * part, part, part);
+  return true;
+}
 // res = 192: jedes Texturpixel 1:1 (16px je Unterfeld); res = 48: ruhige Fernansicht
-function chunk(x, y, p, s, res) {
+// data = fertig berechnete Punkte aus dem Hintergrund (sonst wird hier gerechnet)
+function chunk(x, y, p, s, res, data) {
   const c = document.createElement("canvas"); c.width = c.height = res;
   const o = c.getContext("2d"), part = res / ART;
   o.imageSmoothingEnabled = false;
   let complete = true;
   for (let j = 0; j < ART; j++)for (let i = 0; i < ART; i++) {
-    let v = pixel(x + (i + .5) / ART, y + (j + .5) / ART, p, s); if (!v) continue;
-    if (!Array.isArray(v)) {
-      const image = img(v.t.texture);
-      if (image && part > 1) {
-        const sx = variant(Math.floor(x * 12 + (i + .5) / 4), Math.floor(y * 12 + (j + .5) / 4), s) * 16;
-        o.drawImage(image, sx + i % 4 * 4, v.t.sy + j % 4 * 4, 4, 4, i * part, j * part, part, part);
-        if (Math.abs(v.f - 1) > .03) {
-          o.fillStyle = v.f < 1 ? `rgba(0,0,0,${1 - v.f})` : `rgba(255,255,255,${(v.f - 1) * .5})`;
-          o.fillRect(i * part, j * part, part, part);
-        }
-        continue;
-      }
-      if (!image) complete = false;
-      v = v.c;
-    }
-    o.fillStyle = `rgb(${v.map(Math.round)})`; o.fillRect(i * part, j * part, part, part);
+    const v = data ? unpackCell(data, j * ART + i) : pixel(x + (i + .5) / ART, y + (j + .5) / ART, p, s);
+    if (v && !drawCell(o, v, x, y, s, i, j, part)) complete = false;
   }
   c.complete = complete;
   return c;
@@ -167,12 +172,14 @@ function scenery(x0, y0, x1, y1) {
   const p = S.planet, s = seed(), start = performance.now();
   const at = (x, y) => [W / 2 + (x - camX) * zoom, H / 2 + (y - camY) * zoom];
   const m = terrain(p);
+  pool.clearChunks();
   for (let y = y0; y <= y1; y++)for (let x = x0; x <= x1; x++) {
     const [px, py] = at(x, y), res = zoom >= 96 ? 192 : 48, key = p + s + ":" + res + ":" + terrainVersionFor(p) + ":" + x + "," + y, t = tileAt(x, y, p, s);
     if (!PLANETS[p].ring && Math.hypot(x + .5, y + .5) > PLANETS[p].radius + 1) continue;
     let c = chunks.get(key);
-    if(!c&&performance.now()-start<SETTINGS.rendering.decorationBuildBudgetMs){
-      c = chunk(x, y, p, s, res);
+    const data = !c && pool.active ? pool.chunkData(p, s, x, y) : undefined;
+    if(!c&&data!==null&&performance.now()-start<SETTINGS.rendering.decorationBuildBudgetMs){
+      c = chunk(x, y, p, s, res, data);
       if (c.complete) chunks.set(key, c);
       if (chunks.size > (res > 48 ? 400 : 1500)) chunks.delete(chunks.keys().next().value);
     }
@@ -182,7 +189,7 @@ function scenery(x0, y0, x1, y1) {
       g.drawImage(m.c, (x + m.E) * m.n, (y + m.E) * m.n, m.n, m.n, px, py, zoom + .5, zoom + .5);
     }
   }
-  const taken = markCells(new Map(), S.b[p]);
+  const taken = cellsOf(p);
   const free = (x, y) => {
     const cx = Math.floor(x * 9), cy = Math.floor(y * 9);
     for (let dy = -2; dy <= 1; dy++)for (let dx = -1; dx <= 1; dx++)if (taken.has((cx + dx) + "," + (cy + dy))) return false; return true
@@ -305,15 +312,28 @@ function spriteRect(d, x, y, size, depth = size) {
   const B = SETTINGS.buildings, w = size * B.spriteScale3d, h = w * (d?.aspect || 1);
   return { x: x + size / 2 - w / 2, y: y + depth * B.bottomOffsetY - h, w, h };
 }
+const sheetDefs = new Map(), dimmed = new Map();
+function defOfSheet(k) {
+  if (!sheetDefs.has(k)) sheetDefs.set(k, Object.values(BUILDINGS).find(d => d.texture === k || d.directions && k.startsWith(d.texture + "_")));
+  return sheetDefs.get(k);
+}
+// Der Helligkeitsfilter ist teuer: nur einmal je Texturblatt anwenden
+function dimSheet(k, s) {
+  let c = dimmed.get(k);
+  if (!c) {
+    c = document.createElement("canvas"); c.width = s.naturalWidth; c.height = s.naturalHeight;
+    const o = c.getContext("2d"); o.filter = `brightness(${SETTINGS.rocket.brightness})`; o.drawImage(s, 0, 0);
+    dimmed.set(k, c);
+  }
+  return c;
+}
 function drawBuilding(o, k, frame, row, x, y, size, depth = size) {
   const s = img(BDIR + k); if (!s) return false;
-  const d = Object.values(BUILDINGS).find(d => d.texture === k || d.directions && k.startsWith(d.texture + "_"));
+  const d = defOfSheet(k);
   const n = s.naturalWidth / 4, aspect = d?.aspect || 1, B = SETTINGS.buildings, r = spriteRect(d, x, y, size, depth);
   o.fillStyle = "#00000040"; o.beginPath(); o.ellipse(x + size * .5, y + depth * B.shadowOffsetY, size * B.spriteScale3d * B.shadowWidth, depth * B.shadowHeight, 0, 0, 7); o.fill();
   const dim = k === "rocket" || k === "transport"; // Stationen mit Rakete
-  if (dim) { o.save(); o.filter = `brightness(${SETTINGS.rocket.brightness})` }
-  o.drawImage(s, frame * n, row * n * aspect, n, n * aspect, r.x, r.y, r.w, r.h);
-  if (dim) o.restore();
+  o.drawImage(dim ? dimSheet(k, s) : s, frame * n, row * n * aspect, n, n * aspect, r.x, r.y, r.w, r.h);
   return true;
 }
 // Übersicht beim Rauszoomen: derselbe Boden in klein, Zeile für Zeile aufgebaut
@@ -327,7 +347,8 @@ function overview(k) {
     if (overviews.size > 3) overviews.delete(overviews.keys().next().value);
   }
   const o = v.c.getContext("2d"), w = v.c.width, start = performance.now();
-  while (v.row < w && performance.now() - start < 9) {
+  if (pool.active) { if (!v.asked) { v.asked = true; pool.grid(v, o, k, s, E, OV, 1) } }
+  else while (v.row < w && performance.now() - start < 9) {
     const d = o.createImageData(w, 1);
     for (let i = 0; i < w; i++) { const p = pixel(-E + (i + .5) / OV, -E + (v.row + .5) / OV, k, s); const q = p && (p.c || p); if (q) d.data.set([q[0], q[1], q[2], 255], i * 4) }
     o.putImageData(d, 0, v.row++);

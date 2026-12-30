@@ -41,6 +41,8 @@ const SETTINGS = {
     // Rechenzeit je Bild für den Kartenaufbau (Millisekunden).
     mapBuildBudgetMs: 20,
     decorationBuildBudgetMs: 10,
+    // Höchstzahl Prozessorkerne für das Berechnen der Welten im Hintergrund (0 = aus).
+    workers: 6,
     terrainTilesPerFrame: 24,
     terrainBuildBudgetMs: 3
   },
@@ -54,7 +56,7 @@ const SETTINGS = {
     oasisRows: { water: 48, sand: 64, grass: 80 }
   },
   // Zusammengefügte Werke: Farbe je Gebäude (0 rot, 1 grün, 2 blau).
-  fusion: { color: { stone: 2, iron: 2, steel: 2, crystal: 1 } },
+  fusion: { color: { copper: 0, elektronik: 1, stone: 2, iron: 2, steel: 2, crystal: 1 } },
   // Klippen: ab diesem Anteil Felswand (0 bis 1) ist ein Bauplatz gesperrt.
   cliffs: { blockShare: 0.2 },
   // Baumenü: Tabs (Reihenfolge = Tasten 1, 2, 3 ...), rows = Gebäudezeilen.
@@ -120,10 +122,17 @@ const SETTINGS = {
     }
   },
   // FORSCHUNG: cost = Gesamtkosten, seconds = Dauer mit einem Labor (mehr Labore = schneller),
-  // unlock = Gebäude, die freigeschaltet werden, effect = Multiplikatoren, col/row = Platz im Baum.
+  // unlock = Gebäude, die freigeschaltet werden, effect = Multiplikatoren.
+  // Der Baum ordnet sich selbst an: Spalte = Tiefe über "requires", Zeile = Zweig.
+  // Wichtig: Kosten dürfen nur Waren sein, die man über die Voraussetzungen schon herstellen kann.
 
   research: {
     locks: true,
+    // Breite des Forschungsfensters und Maße der Kästen im Baum (px).
+    width: "1180px",
+    // Zoom im Baum: kleinste/größte Stufe und Faktor je Mausrad-Schritt.
+    zoom: { min: 0.35, max: 1.6, step: 1.15 },
+    node: { w: 196, h: 92, gapX: 44, gapY: 22 },
 
     branches: {
       industry: {
@@ -136,7 +145,8 @@ const SETTINGS = {
       },
       logistics: {
         name: "Logistik",
-        color: "#61d69a"
+        color: "#61d69a",
+        text: "Transportraketen liefern 25 % schneller."
       },
       science: {
         name: "Wissenschaft",
@@ -158,8 +168,6 @@ const SETTINGS = {
         name: "Grundlagenforschung",
         branch: "science",
         text: "Ermöglicht die Erforschung neuer Technologien.",
-        col: 2,
-        row: 0,
         requires: [],
         cost: {},
         seconds: 30
@@ -174,8 +182,6 @@ const SETTINGS = {
         name: "Effiziente Werke",
         branch: "industry",
         text: "Alle Produktionsgebäude arbeiten 20 % schneller.",
-        col: 0,
-        row: 1,
         requires: ["science"],
         cost: { wood: 80, iron: 30 },
         seconds: 60,
@@ -186,10 +192,8 @@ const SETTINGS = {
         name: "Automatisierung",
         branch: "industry",
         text: "Produktionsgeschwindigkeit +25 %.",
-        col: 0,
-        row: 2,
         requires: ["mining"],
-        cost: { iron: 100, gear: 30 },
+        cost: { iron: 100, stone: 80 },
         seconds: 120,
         effect: { production: 1.25 }
       },
@@ -198,10 +202,8 @@ const SETTINGS = {
         name: "Industrielle Maschinen",
         branch: "industry",
         text: "Produktionsgeschwindigkeit +25 %.",
-        col: 0,
-        row: 3,
-        requires: ["automation"],
-        cost: { iron: 180, gear: 60 },
+        requires: ["automation", "electronics"],
+        cost: { iron: 180, circuit: 30 },
         seconds: 180,
         effect: { production: 1.25 }
       },
@@ -210,8 +212,6 @@ const SETTINGS = {
         name: "Metallurgie",
         branch: "industry",
         text: "Eisenproduktion +25 %.",
-        col: 0,
-        row: 4,
         requires: ["automation"],
         cost: { iron: 150, gold: 20 },
         seconds: 150,
@@ -222,20 +222,46 @@ const SETTINGS = {
         name: "Mechanische Fertigung",
         branch: "industry",
         text: "Schaltet die Zahnradfabrik frei.",
-        col: 0,
-        row: 5,
-        requires: ["ironworks"],
+        requires: ["ironworks", "electronics"],
         cost: { iron: 180, stone: 100 },
         seconds: 180,
         unlock: ["gear"]
+      },
+
+      electronics: {
+        name: "Elektronik",
+        branch: "industry",
+        text: "Schaltet die Elektronikfabrik frei (Kupfer + Eisen).",
+        requires: ["science"],
+        cost: { wood: 80, copper: 40 },
+        seconds: 60,
+        unlock: ["elektronik"]
+      },
+
+      wiring: {
+        name: "Kupferverhüttung",
+        branch: "industry",
+        text: "Kupferproduktion +25 %.",
+        requires: ["electronics"],
+        cost: { copper: 100, stone: 60 },
+        seconds: 90,
+        effect: { copperProduction: 1.25 }
+      },
+
+      chips: {
+        name: "Mikrochips",
+        branch: "industry",
+        text: "Elektronikproduktion +25 %.",
+        requires: ["wiring", "steeltech"],
+        cost: { circuit: 60, gold: 30 },
+        seconds: 180,
+        effect: { elektronikProduction: 1.25 }
       },
 
       steeltech: {
         name: "Stahlverarbeitung",
         branch: "industry",
         text: "Schaltet das Stahlwerk frei.",
-        col: 0,
-        row: 6,
         requires: ["geartech"],
         cost: { iron: 200, gear: 40 },
         seconds: 240,
@@ -246,10 +272,8 @@ const SETTINGS = {
         name: "Industrielle Optimierung",
         branch: "industry",
         text: "Alle Produktionsgebäude arbeiten 30 % schneller.",
-        col: 0,
-        row: 7,
         requires: ["automation2", "steeltech"],
-        cost: { steel: 80, gold: 40 },
+        cost: { steel: 80, gold: 40, circuit: 30 },
         seconds: 300,
         effect: { production: 1.3 }
       },
@@ -263,8 +287,6 @@ const SETTINGS = {
         name: "Windkraft",
         branch: "energy",
         text: "Schaltet das Windkraftwerk frei.",
-        col: 1,
-        row: 1,
         requires: ["science"],
         cost: { wood: 60, stone: 30 },
         seconds: 40,
@@ -275,8 +297,6 @@ const SETTINGS = {
         name: "Wasserkraft",
         branch: "energy",
         text: "Schaltet das Wasserrad frei.",
-        col: 1,
-        row: 2,
         requires: ["wind"],
         cost: { wood: 80, stone: 60 },
         seconds: 60,
@@ -287,8 +307,6 @@ const SETTINGS = {
         name: "Verbesserte Solarzellen",
         branch: "energy",
         text: "Solarleistung +25 %.",
-        col: 1,
-        row: 2,
         requires: ["wind"],
         cost: { stone: 60, iron: 40 },
         seconds: 60,
@@ -299,8 +317,6 @@ const SETTINGS = {
         name: "Stromnetztechnik",
         branch: "energy",
         text: "Schaltet den Betonmast frei.",
-        col: 1,
-        row: 3,
         requires: ["wind"],
         cost: { wood: 80, stone: 100 },
         seconds: 90,
@@ -311,9 +327,7 @@ const SETTINGS = {
         name: "Fernleitungstechnik",
         branch: "energy",
         text: "Schaltet den Stahlmast frei.",
-        col: 1,
-        row: 4,
-        requires: ["grid"],
+        requires: ["grid", "steeltech"],
         cost: { iron: 100, steel: 20 },
         seconds: 120,
         unlock: ["farmast"]
@@ -323,8 +337,6 @@ const SETTINGS = {
         name: "Hochleistungsnetze",
         branch: "energy",
         text: "Schaltet den Energiemast frei.",
-        col: 1,
-        row: 5,
         requires: ["longgrid", "steeltech"],
         cost: { steel: 60, gear: 30 },
         seconds: 180,
@@ -335,8 +347,6 @@ const SETTINGS = {
         name: "Energieeffizienz",
         branch: "energy",
         text: "Gebäude verbrauchen 15 % weniger Energie.",
-        col: 1,
-        row: 6,
         requires: ["energygrid", "panels"],
         cost: { steel: 100, gold: 30 },
         seconds: 240,
@@ -352,8 +362,6 @@ const SETTINGS = {
         name: "Lageroptimierung",
         branch: "logistics",
         text: "Lagerkapazität +50 %.",
-        col: 3,
-        row: 1,
         requires: ["science"],
         cost: { stone: 120, iron: 60 },
         seconds: 90,
@@ -364,8 +372,6 @@ const SETTINGS = {
         name: "Großlager",
         branch: "logistics",
         text: "Lagerkapazität +100 %.",
-        col: 3,
-        row: 2,
         requires: ["stores"],
         cost: { stone: 200, iron: 100 },
         seconds: 150,
@@ -376,9 +382,7 @@ const SETTINGS = {
         name: "Schnellbau",
         branch: "logistics",
         text: "Bauzeit -30 %.",
-        col: 3,
-        row: 3,
-        requires: ["stores"],
+        requires: ["stores", "geartech"],
         cost: { wood: 150, gear: 20 },
         seconds: 90,
         effect: { buildTime: 0.7 }
@@ -388,9 +392,7 @@ const SETTINGS = {
         name: "Modulare Konstruktion",
         branch: "logistics",
         text: "Baukosten -10 %.",
-        col: 3,
-        row: 4,
-        requires: ["building", "largeStorage"],
+        requires: ["building", "largeStorage", "steeltech"],
         cost: { steel: 40, gear: 50 },
         seconds: 180,
         effect: { buildCost: 0.9 }
@@ -400,9 +402,7 @@ const SETTINGS = {
         name: "Raketenfracht",
         branch: "logistics",
         text: "Raketenladung +50 %.",
-        col: 3,
-        row: 5,
-        requires: ["largeStorage"],
+        requires: ["largeStorage", "steeltech"],
         cost: { gear: 60, steel: 30 },
         seconds: 120,
         effect: { cargo: 1.5 }
@@ -412,10 +412,8 @@ const SETTINGS = {
         name: "Transporttechnik",
         branch: "logistics",
         text: "Schaltet die Transportstation frei.",
-        col: 3,
-        row: 6,
         requires: ["cargo"],
-        cost: { steel: 80, gear: 60 },
+        cost: { steel: 80, gear: 60, circuit: 40 },
         seconds: 180,
         unlock: ["transport"]
       },
@@ -424,8 +422,6 @@ const SETTINGS = {
         name: "Automatisierte Logistik",
         branch: "logistics",
         text: "Transporteffizienz +25 %.",
-        col: 3,
-        row: 7,
         requires: ["transportTech"],
         cost: { steel: 120, gold: 50 },
         seconds: 240,
@@ -440,21 +436,16 @@ const SETTINGS = {
       materials: {
         name: "Materialforschung",
         branch: "science",
-        text: "Schaltet das Laboratorium frei.",
-        col: 2,
-        row: 1,
+        text: "Grundlage für Kristall- und Raumfahrtforschung.",
         requires: ["science"],
         cost: { wood: 100, stone: 100 },
-        seconds: 90,
-        unlock: ["lab"]
+        seconds: 90
       },
 
       steel: {
         name: "Stahlveredelung",
         branch: "science",
         text: "Stahlproduktion +25 %.",
-        col: 2,
-        row: 2,
         requires: ["materials", "steeltech"],
         cost: { steel: 50, gear: 30 },
         seconds: 150,
@@ -465,9 +456,7 @@ const SETTINGS = {
         name: "Kristallforschung",
         branch: "science",
         text: "Schaltet den Kristallbohrer frei.",
-        col: 2,
-        row: 3,
-        requires: ["materials"],
+        requires: ["materials", "steeltech", "electronics"],
         cost: { iron: 100, gold: 30 },
         seconds: 180,
         unlock: ["crystal"]
@@ -477,8 +466,6 @@ const SETTINGS = {
         name: "Kristallverarbeitung",
         branch: "science",
         text: "Kristallproduktion +25 %.",
-        col: 2,
-        row: 4,
         requires: ["crystal"],
         cost: { crystal: 20, steel: 50 },
         seconds: 240,
@@ -489,8 +476,6 @@ const SETTINGS = {
         name: "Quantenforschung",
         branch: "science",
         text: "Ermöglicht fortgeschrittene Technologien.",
-        col: 2,
-        row: 5,
         requires: ["crystal2", "steel"],
         cost: { crystal: 40, gold: 80 },
         seconds: 300
@@ -505,10 +490,8 @@ const SETTINGS = {
         name: "Raketentechnik",
         branch: "space",
         text: "Schaltet den Raketenstartplatz frei.",
-        col: 4,
-        row: 1,
         requires: ["materials", "steeltech"],
-        cost: { gear: 60, steel: 40, gold: 30 },
+        cost: { gear: 60, steel: 40, circuit: 40 },
         seconds: 240,
         unlock: ["rocket"]
       },
@@ -517,8 +500,6 @@ const SETTINGS = {
         name: "Orbitaltechnik",
         branch: "space",
         text: "Ermöglicht fortgeschrittene Raumfahrt.",
-        col: 4,
-        row: 2,
         requires: ["rockets"],
         cost: { steel: 100, gold: 60 },
         seconds: 300
@@ -528,8 +509,6 @@ const SETTINGS = {
         name: "Interplanetare Logistik",
         branch: "space",
         text: "Ermöglicht den Transport zwischen Planeten.",
-        col: 4,
-        row: 3,
         requires: ["orbital", "logistics"],
         cost: { steel: 120, gear: 80, gold: 60 },
         seconds: 360
@@ -539,8 +518,6 @@ const SETTINGS = {
         name: "Kolonisierung",
         branch: "space",
         text: "Ermöglicht die Besiedlung neuer Planeten.",
-        col: 4,
-        row: 4,
         requires: ["interplanetary", "crystal"],
         cost: { steel: 200, gold: 100, crystal: 30 },
         seconds: 480
@@ -550,8 +527,6 @@ const SETTINGS = {
         name: "Interstellare Navigation",
         branch: "space",
         text: "Ermöglicht die Erschließung neuer Sonnensysteme.",
-        col: 4,
-        row: 5,
         requires: ["colonization", "quantum"],
         cost: { steel: 300, gold: 150, crystal: 80 },
         seconds: 600
@@ -571,6 +546,8 @@ const SETTINGS = {
     { id: "wood", name: "Holz", icon: "icons/Wood", group: "basic", raw: true },
     { id: "stone", name: "Stein", icon: "icons/Stone", group: "basic", raw: true },
     { id: "iron", name: "Eisen", icon: "icons/Iron", group: "metal", raw: true },
+    { id: "copper", name: "Kupfer", icon: "icons/Copper", group: "metal", raw: true },
+    { id: "circuit", name: "Elektronik", icon: "icons/Elektronik", group: "tech" },
     { id: "gold", name: "Gold", icon: "icons/Gold", group: "metal", raw: true },
     { id: "gear", name: "Zahnräder", icon: "icons/IronGear", group: "tech" },
     { id: "steel", name: "Stahl", icon: "icons/Steel", group: "metal" },
@@ -584,20 +561,22 @@ const SETTINGS = {
     wood: { name: "Holzwerk", category: "produktion", texture: "wood", cost: { wood: 10 }, make: { wood: 1 }, color: "#c0643a", sparks: "#e2b577", energy: 2 },
     stone: { name: "Steinwerk", category: "produktion", texture: "stone", cost: { wood: 25 }, make: { stone: 0.6 }, color: "#b4b7c2", sparks: "#d5d5dd", energy: 2 },
     iron: { name: "Eisenwerk", category: "produktion", texture: "iron", cost: { wood: 30, stone: 20 }, make: { iron: 0.4 }, color: "#7d879c", smoke: true, energy: 3 },
+    copper: { name: "Kupferwerk", category: "produktion", texture: "copper", cost: { wood: 30, stone: 15 }, make: { copper: 0.4 }, color: "#d9773f", smoke: true, energy: 3 },
     gold: { name: "Goldwerk", category: "produktion", texture: "gold", cost: { stone: 40, iron: 30 }, make: { gold: 0.2 }, color: "#ffc820", sparks: "#fff7a8", energy: 4 },
-    gear: { name: "Zahnradfabrik", category: "verarbeitung", texture: "gear", cost: { stone: 60, iron: 40 }, use: { iron: 0.4 }, make: { gear: 0.2 }, color: "#9a6fd8", energy: 4 },
-    steel: { name: "Stahlwerk", category: "verarbeitung", texture: "steel", cost: { stone: 80, gear: 10 }, use: { iron: 0.4, wood: 0.6 }, make: { steel: 0.2 }, color: "#4f86b0", smoke: true, energy: 6 },
+    elektronik: { name: "Elektronikfabrik", category: "verarbeitung", texture: "elektronik", cost: { stone: 50, iron: 30, copper: 20 }, use: { copper: 0.4, iron: 0.2 }, make: { circuit: 0.2 }, color: "#39b878", sparks: "#8ff0ff", energy: 5 },
+    gear: { name: "Zahnradfabrik", category: "verarbeitung", texture: "gear", cost: { stone: 60, iron: 40, circuit: 10 }, use: { iron: 0.4 }, make: { gear: 0.2 }, color: "#9a6fd8", energy: 4 },
+    steel: { name: "Stahlwerk", category: "verarbeitung", texture: "steel", cost: { stone: 80, gear: 10, circuit: 15 }, use: { iron: 0.4, wood: 0.6 }, make: { steel: 0.2 }, color: "#4f86b0", smoke: true, energy: 6 },
     storage: { name: "Lager", category: "struktur", texture: "lager", cost: { wood: 40, stone: 20 }, storage: 300, color: "#d8a45a" },
-    rocket: { name: "Raketenstartplatz", category: "struktur", texture: "rocket", cost: { gear: 60, steel: 40, gold: 30 }, color: "#ffffff", only: "erde", size: [2, 2], fusion: false },
-    transport: { name: "Transportstation", category: "struktur", texture: "transport", cost: { stone: 60, iron: 40 }, color: "#5ad8ff", fusion: false, energy: 3, size: [2, 2] },
-    crystal: { name: "Kristallbohrer", category: "produktion", texture: "crystal", cost: { steel: 30, gear: 30 }, make: { crystal: 0.1 }, color: "#6ff0ff", energy: 6 },
+    rocket: { name: "Raketenstartplatz", category: "struktur", texture: "rocket", cost: { gear: 50, steel: 40, gold: 30, circuit: 40 }, color: "#ffffff", only: "erde", size: [2, 2], fusion: false },
+    transport: { name: "Transportstation", category: "struktur", texture: "transport", cost: { stone: 60, iron: 40, circuit: 20 }, color: "#5ad8ff", fusion: false, energy: 3, size: [2, 2] },
+    crystal: { name: "Kristallbohrer", category: "produktion", texture: "crystal", cost: { steel: 30, gear: 30, circuit: 20 }, make: { crystal: 0.1 }, color: "#6ff0ff", energy: 6 },
     // size: [Breite, Höhe] in Feldern. aspect: Höhe / Breite eines Texturbilds (2 = 48x96).
     // chain: verbindet sich mit Nachbarn zu einer Kette. rows: Zeilen im Texturblatt.
     solar: { name: "Solarpanel", category: "energie", texture: "solar", cost: { wood: 20 }, power: 10, solar: true, chain: true, anchor: [23, 37], color: "#3f7be0", fusion: false },
     mast: { name: "Holzmast", category: "energie", texture: "mast_holz", aspect: 2, cost: { wood: 10 }, mast: { supply: 3, link: 6, cable: 0 }, anchor: [24, -20], color: "#ffd83d", fusion: false },
     concretemast: { name: "Betonmast", category: "energie", texture: "mast_beton", aspect: 2, cost: { wood: 5, stone: 20 }, mast: { supply: 3, link: 10, cable: 1 }, anchor: [24, -25], color: "#d0d4dc", fusion: false },
     farmast: { name: "Stahlmast (Fern)", category: "energie", texture: "mast_stahl", aspect: 2, cost: { wood: 15, stone: 10 }, mast: { supply: 1, link: 16, cable: 2 }, anchor: [24, -22], color: "#ff9d3d", fusion: false },
-    energymast: { name: "Energiemast", category: "energie", texture: "mast_energie", aspect: 2, cost: { steel: 10, gear: 5 }, mast: { supply: 5, link: 20, cable: 3 }, anchor: [24, -42], color: "#b98cff", fusion: false },
+    energymast: { name: "Energiemast", category: "energie", texture: "mast_energie", aspect: 2, cost: { steel: 10, gear: 5, circuit: 5 }, mast: { supply: 5, link: 20, cable: 3 }, anchor: [24, -42], color: "#b98cff", fusion: false },
     windmill: { name: "Windkraftwerk", category: "energie", texture: "windrad", aspect: 2, anchor: [24, 24], cost: { wood: 30, stone: 10 }, power: 6, color: "#e8ecf5", fusion: false },
     waterwheel: { name: "Wasserrad", category: "energie", texture: "wasserrad", directions: true, needsWater: true, anchors: [[23, 3], [23, 20], [31, 12], [14, 12]], cost: { wood: 40, stone: 20 }, power: 14, color: "#4fb8e8", fusion: false },
     lab: { name: "Laboratorium", category: "struktur", texture: "lab", size: [2, 2], cost: { wood: 40, stone: 30 }, energy: 4, color: "#b98cff", fusion: false }
@@ -625,9 +604,15 @@ const SETTINGS = {
   }
 };
 
-const resourceFactor = (planet, r) => (PLANETS[planet].resources[r] ?? (SETTINGS.resources.find(x => x.id === r)?.raw ? 0 : 100)) / 100;
+const rawResources = new Set(SETTINGS.resources.filter(x => x.raw).map(x => x.id));
+const resourceFactor = (planet, r) => (PLANETS[planet].resources[r] ?? (rawResources.has(r) ? 0 : 100)) / 100;
 // Tempo eines Gebäudes: bester Faktor seiner Erzeugnisse (ohne Erzeugnis 100 %)
-const outputFactor = (planet, d) => d.make ? Math.max(...Object.keys(d.make).map(r => resourceFactor(planet, r))) : 1;
+const outputMemo = new Map();
+function outputFactor(planet, d) {
+  if (!d.make) return 1;
+  let m = outputMemo.get(d); if (!m) outputMemo.set(d, m = {});
+  return m[planet] ??= Math.max(...Object.keys(d.make).map(r => resourceFactor(planet, r)));
+}
 
 const floating = k => SETTINGS.noGroundTypes.includes(PLANETS[k].type);
 

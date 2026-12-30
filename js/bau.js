@@ -21,7 +21,8 @@ function supplied(planet) {
   if (set) return set;
   const list = Object.entries(S.b[planet]).map(([key, b]) => centerOf(key, b));
   const stores = list.filter(o => !o.b.done && o.d.storage && powerOf(planet, o.key)), r = SETTINGS.storage.range;
-  set = new Set(list.filter(o => stores.some(s => covers(s, o, r))).map(o => o.key));
+  const near = spatial(stores);
+  set = new Set(list.filter(o => near(o.x, o.y, r + (Math.max(o.w, o.h) - 1) / 2).some(i => covers(stores[i], o, r))).map(o => o.key));
   supplyCache.set(planet, set); return set;
 }
 // Reichweite von Lagern und Masten (beim Bauen und im Info-Tab) und Warnzeichen
@@ -32,7 +33,7 @@ function drawRanges() {
   if (info || d && (d.mast || d.power || d.energy)) drawCoverage(b => BUILDINGS[b.k].mast?.supply ?? null, u, SETTINGS.energy.rangeColor, d?.mast ? ghost : null);
   for (const [key, b] of Object.entries(S.b[S.planet])) {
     const [x, y] = key.split(",").map(Number), px = W / 2 - camX * zoom + x * u, py = H / 2 - camY * zoom + y * u, def = BUILDINGS[b.k];
-    if (b.done || u <= 14) continue;
+    if (b.done || u <= 14 || px > W || py > H || px < -u * 18 || py < -u * 18) continue;
     const badge = (name, at) => { const i = img("icons/" + name); if (i) g.drawImage(i, px + at, py, u * .36, u * .36) };
     if (def.make && !near.has(key)) badge("WarnLager", footprint(b)[0] * u - u * .36);
     // Blitz: kein Strom (bei Erzeugern: an keinem Mast)
@@ -40,7 +41,19 @@ function drawRanges() {
   }
 }
 // Alle Bereiche einer Art als eine Fläche: jedes Feld zählt einmal, Rand nur außen
+// Die Fläche wird nur neu berechnet, wenn gebaut wird oder die Vorschau wandert
+const coverageCache = new Map();
 function drawCoverage(rangeOf, u, color, ghost) {
+  const id = S.planet + color, at = ghost ? ghost.x + "," + ghost.y + "," + ghost.w + "," + tool : "";
+  let c = coverageCache.get(id);
+  if (!c || c.at !== at) coverageCache.set(id, c = { at, ...coverage(rangeOf, ghost) });
+  g.save();
+  g.translate(W / 2 - camX * zoom, H / 2 - camY * zoom); g.scale(u, u);
+  g.fillStyle = color + "24"; g.fill(c.area);
+  g.strokeStyle = color; g.lineWidth = 2 / u; g.stroke(c.edge);
+  g.restore();
+}
+function coverage(rangeOf, ghost) {
   const cells = new Set();
   const add = (x, y, [w, h], r) => { for (let j = -r; j < h + r; j++)for (let i = -r; i < w + r; i++)cells.add((x + i) + "," + (y + j)) };
   for (const [key, b] of Object.entries(S.b[S.planet])) {
@@ -50,18 +63,16 @@ function drawCoverage(rangeOf, u, color, ghost) {
     add(x, y, footprint(b), r);
   }
   if (ghost) add(ghost.x, ghost.y, [ghost.w, ghost.h], rangeOf({ k: tool }));
-  const X = x => Math.round(W / 2 - camX * zoom + x * u), Y = y => Math.round(H / 2 - camY * zoom + y * u);
-  const area = new Path2D(), edge = new Path2D(), line = (a, b, c, d) => { edge.moveTo(X(a), Y(b)); edge.lineTo(X(c), Y(d)) };
+  const area = new Path2D(), edge = new Path2D(), line = (a, b, c, d) => { edge.moveTo(a, b); edge.lineTo(c, d) };
   for (const key of cells) {
     const [x, y] = key.split(",").map(Number), has = (a, b) => cells.has((x + a) + "," + (y + b));
-    area.rect(X(x), Y(y), X(x + 1) - X(x), Y(y + 1) - Y(y));
+    area.rect(x, y, 1, 1);
     if (!has(0, -1)) line(x, y, x + 1, y);
     if (!has(0, 1)) line(x, y + 1, x + 1, y + 1);
     if (!has(-1, 0)) line(x, y, x, y + 1);
     if (!has(1, 0)) line(x + 1, y, x + 1, y + 1);
   }
-  g.fillStyle = color + "24"; g.fill(area);
-  g.strokeStyle = color; g.lineWidth = 2; g.stroke(edge);
+  return { area, edge };
 }
 // Planetenbild für Menüs
 const planetSrc = k => `textures/planeten_hd/${PLANETS[k].img}.png`;

@@ -30,6 +30,7 @@ function drawGhost() {
 const effects = [];
 function spendEffect(x, y, w, h, cost) {
   const now = performance.now();
+  if (effects.length > 40) effects.splice(0, effects.length - 40);
   cost.forEach(([r, v], i) => effects.push({
     planet: S.planet, x: (x + w / 2) / BUILD_GRID_MAX, y: (y + h / 2) / BUILD_GRID_MAX,
     r, v, start: now + i * 120, side: (i % 2 ? -1 : 1) * (30 + i * 14)

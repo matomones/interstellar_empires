@@ -31,7 +31,10 @@ const limitOf=(planet,r)=>S.limits[planet]?.[r]??Infinity;
 const atLimit=(planet,d)=>!!d.make&&Object.keys(d.make).every(r=>S.res[planet][r]>=limitOf(planet,r)-1e-9);
 const capacity=k=>S.cheats.storage?Infinity:Object.values(S.b[k]).reduce((a,h)=>a+(h.done?0:(BUILDINGS[h.k].storage||0)*bonus("storage")),SETTINGS.baseStorage);
 const totalResources=stock=>Object.keys(RES).reduce((total,r)=>total+(stock[r]||0),0);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+// Speichern wird gebündelt: beim Ziehen vieler Gebäude nur einmal statt pro Feld
+let saveTimer=0;
+const saveNow=()=>{clearTimeout(saveTimer);saveTimer=0;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{if(!saveTimer)saveTimer=setTimeout(saveNow,600)};
 // Alte Spielstände auf das feine Raster umrechnen
 if(S.gridVersion!==GRID_VERSION){
   const old=S.gridVersion||0;
@@ -49,8 +52,10 @@ if(S.gridVersion!==GRID_VERSION){
   }
   S.gridVersion=GRID_VERSION;save();
 }
-const say=t=>{msg=t;msgUntil=Date.now()+SETTINGS.gameplay.notificationDurationMs;ui()};
-const price=(k,tier)=>Object.entries(BUILDINGS[k].cost).map(([r,v])=>[r,v*tier]);
+let uiQueued=false;
+const uiSoon=()=>{if(uiQueued)return;uiQueued=true;requestAnimationFrame(()=>{uiQueued=false;ui()})};
+const say=t=>{msg=t;msgUntil=Date.now()+SETTINGS.gameplay.notificationDurationMs;uiSoon()};
+const price=(k,tier)=>Object.entries(BUILDINGS[k].cost).map(([r,v])=>[r,Math.ceil(v*tier*bonus("buildCost"))]);
 const text=p=>p.map(([r,v])=>v+" "+RES[r][0]).join(", ");
 const seed=()=>seedOf(S.planet);
 const NEAR=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -275,7 +280,7 @@ function allFlows(){
     const d=BUILDINGS[k],power=powerOf(planet,key)*bonus("production"),speed=outputFactor(planet,d)*power;
     if(!power)continue;
     for(const[list,sign]of[[d.make,1],[d.use,-1]])for(const r in list||{}){
-      const s=sum[r]||(sum[r]={}),factor=sign>0?resourceFactor(planet,r)*power:speed;
+      const s=sum[r]||(sum[r]={}),factor=sign>0?resourceFactor(planet,r)*power*bonus(k+"Production"):speed;
       s[k]=(s[k]||0)+sign*list[r]*factor;
     }
   }
@@ -328,7 +333,7 @@ function produceStep(dt){
       if(!speed||!out.length||atLimit(planet,d)||afterUse>=cap||!S.cheats.res&&use.some(([r,v])=>stock[r]<v*dt*speed))continue;
       if(!S.cheats.res)for(const[r,v]of use)stock[r]-=v*dt*speed;
       for(const r of out){
-        const amount=d.make[r]*dt*resourceFactor(planet,r)*power,room=Math.max(0,cap-totalResources(stock));
+        const amount=d.make[r]*dt*resourceFactor(planet,r)*power*bonus(k+"Production"),room=Math.max(0,cap-totalResources(stock));
         stock[r]+=Math.max(0,Math.min(amount,room,limitOf(planet,r)-stock[r]));
       }
     }
@@ -383,6 +388,7 @@ function merged(k,key,list,block){
     const type=Object.keys(p.types).sort((a,b)=>p.types[b]-p.types[a])[0];
     whole.push({ox:p.x*block/9,oy:p.y*block/9,pw:block/9,ph:block/9,k:type,alpha:Math.min(1,.55+p.area/(block*block))});
   }
+  whole.sort((a,b)=>a.oy-b.oy);
   cache.set(id,whole);return whole;
 }
 function draw(){
@@ -405,11 +411,8 @@ function draw(){
   const x0=Math.floor(camX-halfX),x1=camX+halfX,y0=Math.floor(camY-halfY),y1=camY+halfY;
   scenery(x0,y0,Math.ceil(x1),Math.ceil(y1));
   const decks=[];
-  for(const[key,have]of Object.entries(S.b[S.planet])){
-    const[gx,gy]=key.split(",").map(Number),s=buildingSize(have),[w,h]=footprint(have),u=s/9;
-    if(floating(S.planet)||offPlanet((gx+w/2)/9,(gy+h/2)/9,S.planet))
-      for(let j=0;j<h;j+=s)for(let i=0;i<w;i+=s)decks.push([W/2+((gx+i)/9-camX)*zoom,H/2+((gy+j)/9-camY)*zoom,u*zoom]);
-  }
+  for(const[wx,wy,u]of decksOf(S.planet))
+    if(wx>x0-4&&wx<x1+4&&wy>y0-4&&wy<y1+4)decks.push([W/2+(wx-camX)*zoom,H/2+(wy-camY)*zoom,u*zoom]);
   platforms(g,decks);
   // Wellen auf jedem Wasserfeld der aktuellen Feinheit
   const n=3**buildLevel(),cell=zoom/n;
@@ -422,8 +425,10 @@ function draw(){
   // Ein Feld Rand mehr, damit große Gebäude am Bildschirmrand nicht fehlen
   for(let y=y0-1;y<=y1+1;y++)for(let x=x0-1;x<=x1;x++){
     const list=groups.get(x+","+y);if(!list)continue;
-    for(const item of [...merged(S.planet,x+","+y,list,9/3**buildLevel())].sort((a,b)=>a.oy-b.oy)){
+    for(const item of merged(S.planet,x+","+y,list,9/3**buildLevel())){
       const size=zoom*item.pw,tall=zoom*item.ph;
+      // Teile eines Werks zeichnet zeichneWerke; hier nichts mehr dafür berechnen
+      if(item.b&&!item.b.have.done&&buildLevel()===2&&werke(S.planet).byKey.get(item.b.gx+","+item.b.gy).felder.length>1)continue;
       let bx=W/2+(x+item.ox-camX)*zoom,by=H/2+(y+item.oy-camY)*zoom;
       const b=item.b,speed=outputFactor(S.planet,BUILDINGS[item.k])*(b?powerOf(S.planet,b.gx+","+b.gy):1),time=b?(now+hash(b.gx,b.gy,4)*4000)*speed:0,frame=b&&size>=16?Math.floor(time/180)%4:0;
       const variant=b?hash(b.gx,b.gy,8):hash(x,y,8);
@@ -431,10 +436,9 @@ function draw(){
       const away=b&&stationAway(S.planet,b.gx+","+b.gy),sheet=away?textureOf(item.k)+"_leer":sheetName(item.k,b?.have.dir);
       if(b&&b.have.done){drawSite(b.have,bx,by,size,tall);continue}
       if(wheel&&b){bx+=DIRS[row][0]*size*SETTINGS.energy.wheelOverhang;by+=DIRS[row][1]*size*SETTINGS.energy.wheelOverhang}
-      if(b&&buildLevel()===2&&werke(S.planet).byKey.get(b.gx+","+b.gy).felder.length>1)continue;
-      g.save();g.globalAlpha*=item.alpha;
+      g.globalAlpha=item.alpha;
       if(!drawBuilding(g,sheet,frame,row,bx,by,size,tall)){g.fillStyle=MAP_COLOR[item.k];g.fillRect(bx,by,size,tall)}
-      g.restore();
+      g.globalAlpha=1;
       if(!b)continue;
       if(size<28)continue;
       const d=BUILDINGS[b.have.k],color=d.sparks,p=(time%900)/900;
@@ -530,6 +534,11 @@ function terrain(k){
     c.width=c.height=2*E*n;terrains.set(k,m={c,E,n,sd,row:0,done:false});
   }
   const o=m.c.getContext("2d"),width=m.c.width,start=performance.now();
+  // Mehrere Prozessorkerne rechnen im Hintergrund, falls der Browser das erlaubt
+  if(pool.active){
+    if(!m.asked){m.asked=true;pool.grid(m,o,k,m.sd,m.E,m.n,2,()=>{const planet=planets.find(q=>q.k===k);if(planet)planet.dirty=true})}
+    return m;
+  }
   // Dieselbe Funktion wie beim Heranzoomen, damit alle Zoomstufen dieselbe Karte zeigen
   while(m.row<width&&performance.now()-start<SETTINGS.rendering.mapBuildBudgetMs){
     const line=o.createImageData(width,1);
@@ -558,8 +567,20 @@ const buildingMaps=new Map();
 const buildingGroupsCache=new Map();
 const buildingTileCaches=new Map();
 function invalidateBuildingMap(k){
-  supplyCache.delete(k);energyCache.delete(k);werkCache.delete(k);buildingMaps.delete(k);buildingGroupsCache.delete(k);buildingTileCaches.delete(k);
+  deckCache.delete(k);coverageCache.clear();supplyCache.delete(k);energyCache.delete(k);werkCache.delete(k);buildingMaps.delete(k);buildingGroupsCache.delete(k);buildingTileCaches.delete(k);
   const planet=planets.find(o=>o.k===k);if(planet)planet.dirty=true;
+}
+// Plattformen ändern sich nur beim Bauen, nicht in jedem Bild
+const deckCache=new Map();
+function decksOf(k){
+  let decks=deckCache.get(k);if(decks)return decks;
+  decks=[];
+  for(const[key,have]of Object.entries(S.b[k])){
+    const[gx,gy]=key.split(",").map(Number),s=buildingSize(have),[w,h]=footprint(have);
+    if(floating(k)||offPlanet((gx+w/2)/9,(gy+h/2)/9,k))
+      for(let j=0;j<h;j+=s)for(let i=0;i<w;i+=s)decks.push([(gx+i)/9,(gy+j)/9,s/9]);
+  }
+  deckCache.set(k,decks);return decks;
 }
 function groupBuildings(k){
   if(buildingGroupsCache.has(k))return buildingGroupsCache.get(k);

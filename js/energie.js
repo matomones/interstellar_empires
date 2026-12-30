@@ -8,6 +8,19 @@ const reach = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 // Liegt ein Teil von o im Bereich r um m?
 const covers = (m, o, r) => Math.abs(m.x - o.x) <= r + (o.w - 1) / 2 && Math.abs(m.y - o.y) <= r + (o.h - 1) / 2;
 const unionFind = n => { const root = [...Array(n).keys()], find = i => root[i] === i ? i : root[i] = find(root[i]); return { find, join: (a, b) => { a = find(a); b = find(b); if (a === b) return false; root[a] = b; return true } } };
+// Raster zum schnellen Finden von Nachbarn: liefert Indizes im Umkreis r (aufsteigend)
+function spatial(items, size = 24) {
+  const buckets = new Map(), id = (a, b) => (a + 4096) * 8192 + b + 4096;
+  items.forEach((o, i) => { const k = id(Math.floor(o.x / size), Math.floor(o.y / size)); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(i) });
+  return (x, y, r) => {
+    const out = [];
+    for (let a = Math.floor((x - r) / size); a <= Math.floor((x + r) / size); a++)
+      for (let b = Math.floor((y - r) / size); b <= Math.floor((y + r) / size); b++) {
+        const list = buckets.get(id(a, b)); if (list) for (const i of list) out.push(i);
+      }
+    return out.sort((a, b) => a - b);
+  };
+}
 // Nebeneinander stehende Panels bilden eine Kette: erst Reihen, dann so wenig Querkabel wie möglich
 function chains(panels) {
   const at = new Map(panels.map((o, i) => [o.cx + "," + o.cy, i])), set = unionFind(panels.length), links = [];
@@ -27,7 +40,9 @@ function energy(planet) {
   const masts = list.filter(o => o.d.mast), set = unionFind(masts.length);
   // Kabel: kürzeste Verbindungen zuerst, ohne Ringe (übersichtlich)
   const pairs = [];
-  for (let i = 0; i < masts.length; i++)for (let j = i + 1; j < masts.length; j++) {
+  const mastsNear = spatial(masts), maxLink = masts.reduce((a, m) => Math.max(a, m.d.mast.link), 0), maxSupply = masts.reduce((a, m) => Math.max(a, m.d.mast.supply), 0);
+  for (let i = 0; i < masts.length; i++)for (const j of mastsNear(masts[i].x, masts[i].y, maxLink)) {
+    if (j <= i) continue;
     const a = masts[i], b = masts[j];
     if (reach(a, b) <= Math.max(a.d.mast.link, b.d.mast.link)) pairs.push([Math.hypot(a.x - b.x, a.y - b.y), i, j]);
   }
@@ -41,7 +56,14 @@ function energy(planet) {
   });
   const dist = (m, o) => Math.hypot(m.x - o.x, m.y - o.y);
   // Nächster Mast, in dessen Bereich das Gebäude liegt
-  const nearest = o => masts.filter(m => covers(m, o, m.d.mast.supply)).sort((a, b) => dist(a, o) - dist(b, o))[0];
+  const nearest = o => {
+    let best, low = Infinity;
+    for (const i of mastsNear(o.x, o.y, maxSupply + (Math.max(o.w, o.h) - 1) / 2)) {
+      const m = masts[i], d = dist(m, o);
+      if (d < low && covers(m, o, m.d.mast.supply)) { best = m; low = d }
+    }
+    return best;
+  };
   const output = o => powerMade(planet, o.b.k);
   for (const o of list) {
     if (o.d.chain || !o.d.power && !o.d.energy) continue;
@@ -49,12 +71,13 @@ function energy(planet) {
     if (!m) continue;
     of.set(o.key, m.net);
     if (o.d.power) { m.net.make += output(o); cables.push([o, m]) }
-    else m.net.use += o.d.energy;
+    else m.net.use += o.d.energy * bonus("energyUse");
   }
   // Stromrichtung zwischen Masten: von den Masten mit Erzeugern nach außen
   const flow = (edges, starts) => {
-    const seen = new Set(starts), todo = [...starts];
-    for (let i = 0; i < todo.length; i++) for (const edge of edges) {
+    const seen = new Set(starts), todo = [...starts], next_ = new Map();
+    for (const edge of edges) for (const node of edge) { if (!next_.has(node)) next_.set(node, []); next_.get(node).push(edge) }
+    for (let i = 0; i < todo.length; i++) for (const edge of next_.get(todo[i]) || []) {
       const [a, b] = edge, next = a === todo[i] ? b : b === todo[i] ? a : null;
       if (!next || seen.has(next)) continue;
       edge[0] = todo[i]; edge[1] = next; seen.add(next); todo.push(next);
@@ -62,14 +85,17 @@ function energy(planet) {
   };
   // Panelketten: ein Panel der Kette geht an den Mast
   const { groups, links } = chains(list.filter(o => o.d.chain));
-  cables.push(...links);
+  for (const link of links) cables.push(link);
+  const linksOf = new Map();
+  for (const link of links) { if (!linksOf.has(link[0])) linksOf.set(link[0], []); linksOf.get(link[0]).push(link) }
   for (const group of groups) {
     let best = null;
     for (const o of group) { const m = nearest(o); if (m && (!best || dist(m, o) < dist(best.m, best.o))) best = { o, m } }
     if (!best) continue;
-    flow(links, [best.o]);
+    const own = group.flatMap(o => linksOf.get(o) || []);
+    flow(own, [best.o]);
     // In der Kette fließt der Strom zum angeschlossenen Panel
-    for (const link of links) if (group.includes(link[0])) link.reverse();
+    for (const link of own) link.reverse();
     cables.push([best.o, best.m]);
     for (const o of group) { of.set(o.key, best.m.net); best.m.net.make += output(o) }
   }
@@ -93,11 +119,13 @@ function energyTotals(planet) {
     if (b.done) continue;
     const d = BUILDINGS[b.k];
     if (energy(planet).of.has(key)) make += powerMade(planet, b.k);
-    use += d.energy || 0;
+    use += (d.energy || 0) * bonus("energyUse");
     if (d.energy && !powerOf(planet, key)) off++;
   }
-  return { make, use, off };
+  return { make, use: +use.toFixed(1), off };
 }
+// Steht die Kamera still, werden die Kabel je Animationsschritt nur einmal gezeichnet
+let cableKey = "", cableNet = null, cableLayers = [];
 // Kabel aus textures/effekte/kabel.png: Spalten = Stromfluss, Zeilen = Holz/Beton/Stahl/Energie
 function drawCables() {
   const E = SETTINGS.energy, u = zoom / BUILD_GRID_MAX, px = u / 48, image = img("effekte/kabel");
@@ -110,9 +138,21 @@ function drawCables() {
     return [r.x + (ax - dx) / fw * r.w, r.y + (ay - dy) / fw * r.w];
   };
   const frame = Math.floor(performance.now() / E.cableFrameMs) % 4, height = Math.max(1.5, 6 * px * E.cableScale);
-  const net = energy(S.planet);
-  g.save();
+  const net = energy(S.planet), r = devicePixelRatio || 1;
+  const key = [S.planet, camX, camY, zoom, cv.width, cv.height].join();
+  const still = key === cableKey && net === cableNet;
+  if (!still) { cableKey = key; cableNet = net; cableLayers = [] }
+  let o = g, layer = still ? cableLayers[frame] : null;
+  if (layer) { g.drawImage(layer, 0, 0, W, H); return }
+  if (still) {
+    layer = cableLayers[frame] = document.createElement("canvas"); layer.width = cv.width; layer.height = cv.height;
+    o = layer.getContext("2d"); o.setTransform(r, 0, 0, r, 0, 0); o.imageSmoothingEnabled = false;
+  }
+  o.save();
+  const left = (camX - W / 2 / zoom) * BUILD_GRID_MAX - 4, right = (camX + W / 2 / zoom) * BUILD_GRID_MAX + 4;
+  const top = (camY - H / 2 / zoom) * BUILD_GRID_MAX - 4, bottom = (camY + H / 2 / zoom) * BUILD_GRID_MAX + 4;
   for (const [a, b] of net.cables) {
+    if (Math.max(a.x, b.x) < left || Math.min(a.x, b.x) > right || Math.max(a.y, b.y) < top || Math.min(a.y, b.y) > bottom) continue;
     const [x1, y1] = point(a), [x2, y2] = point(b);
     const tiers = [a, b].filter(o => o.d.mast).map(o => o.d.mast.cable), tier = tiers.length ? Math.min(...tiers) : 0;
     const length = Math.hypot(x2 - x1, y2 - y1), sag = Math.min(E.cableMaxSag * px, length * E.cableSag);
@@ -120,10 +160,11 @@ function drawCables() {
     const live = (net.of.get(b.key) || net.of.get(a.key))?.make > 0;
     for (let i = 0; i < parts; i++) {
       const [sx, sy] = at(i / parts), [ex, ey] = at((i + 1) / parts);
-      g.save(); g.translate(sx, sy); g.rotate(Math.atan2(ey - sy, ex - sx));
-      g.drawImage(image, (live ? frame : 0) * 16, tier * 6, 16, 6, 0, -height / 2, Math.hypot(ex - sx, ey - sy) + .5, height);
-      g.restore();
+      const long = Math.hypot(ex - sx, ey - sy), cos = long ? (ex - sx) / long : 1, sin = long ? (ey - sy) / long : 0;
+      o.setTransform(r * cos, r * sin, -r * sin, r * cos, r * sx, r * sy);
+      o.drawImage(image, (live ? frame : 0) * 16, tier * 6, 16, 6, 0, -height / 2, long + .5, height);
     }
   }
-  g.restore();
+  o.restore();
+  if (layer) g.drawImage(layer, 0, 0, W, H);
 }

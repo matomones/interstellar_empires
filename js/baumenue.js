@@ -27,7 +27,7 @@ function fillBar() {
     b.dataset.tool = k;
     b.classList.toggle("locked", lockedBuilding(k));
     b.innerHTML = `${art(k, "var(--toolbar-icon-size)")}<strong>${d.name}</strong>
-      <span class="line">${d.energy ? `<span class="power"><img class="mini" src="textures/icons/Energie.png" alt="Strom">${d.energy}</span>` : d.power ? `<span class="plus"><img class="mini" src="textures/icons/Energie.png" alt="Strom">+${+powerMade(S.planet, k).toFixed(1)}</span>` : ""}${Object.entries(d.cost).map(([r, v]) => `<span data-r="${r}" data-v="${v}">${v}${icon(r)}</span>`).join("")}</span>`;
+      <span class="line">${d.energy ? `<span class="power"><img class="mini" src="textures/icons/Energie.png" alt="Strom">${d.energy}</span>` : d.power ? `<span class="plus"><img class="mini" src="textures/icons/Energie.png" alt="Strom">+${+powerMade(S.planet, k).toFixed(1)}</span>` : ""}${price(k, 1).map(([r, v]) => `<span data-r="${r}" data-v="${v}">${v}${icon(r)}</span>`).join("")}</span>`;
     b.onclick = () => { tool = tool === k ? null : k; msgUntil = 0; syncToolButtons(); ui() };
     $("bar").appendChild(b);
   }
@@ -39,6 +39,8 @@ function openTab(id) {
   syncToolButtons(); ui();
 }
 function syncToolButtons() {
+  // Bei Info und Abreißen gibt es nichts zu bauen: Gebäudeleiste ausblenden
+  $("bar").hidden = tool === "info" || tool === "remove";
   for (const b of $("bar").children) b.classList.toggle("on", b.dataset.tool === tool);
   for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.tab === (tool === "info" || tool === "remove" ? tool : activeTab));
 }
@@ -76,7 +78,7 @@ function renderInfo() {
   const net = energy(S.planet).of.get(keys[0]);
   if (d.energy) tip.innerHTML += row("Strombedarf", `<span>${d.energy * total}</span>`);
   if (d.mast || d.power) tip.innerHTML += (d.power ? row("Erzeugt", `<span>${+powerMade(S.planet, w.k).toFixed(1)} Strom</span>`) : "") +
-    (net ? row("Netz", `<span>${net.use}/${+net.make.toFixed(1)} Strom</span>`) : '<p class="minus">An keinem Mast</p>');
+    (net ? row("Netz", `<span>${+net.use.toFixed(1)}/${+net.make.toFixed(1)} Strom</span>`) : '<p class="minus">An keinem Mast</p>');
   tip.hidden = false;
   tip.style.left = Math.min(infoAt.x + 14, W - tip.offsetWidth - 6) + "px";
   tip.style.top = Math.max(6, infoAt.y - tip.offsetHeight - 10) + "px";
