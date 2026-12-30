@@ -136,9 +136,9 @@ function zeichneWerke(now) {
     if (!w.box) w.box = w.felder.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x + 1), Math.max(b[3], y + 1)], [Infinity, Infinity, -Infinity, -Infinity]);
     const u = zoom * w.size / 9, ox = W / 2 - camX * zoom, oy = H / 2 - camY * zoom;
     if (ox + w.box[0] * u > W || oy + (w.box[1] - 1) * u > H || ox + w.box[2] * u < 0 || oy + (w.box[3] + 1) * u < 0) continue;
-    const speed = outputFactor(S.planet, BUILDINGS[w.k]), frame = speed ? Math.floor(now * speed / 180) % 4 : 0;
+    const speed = outputFactor(S.planet, BUILDINGS[w.k]), frame = speed && PERF.animations ? Math.floor(now * speed / 180) % 4 : 0;
     const ebenen = w.frames[frame] ||= zeichneWerk(w.felder, SETTINGS.fusion.color[w.k] || 0, frame);
-    const size = u * BLOCK, px = Math.max(4, Math.min(48, Math.ceil(u * (devicePixelRatio || 1))));
+    const size = u * BLOCK, px = Math.max(4, Math.min(48, Math.ceil(u * pixelRatio())));
     const x0 = Math.max(Math.floor(w.box[0] / BLOCK), Math.floor(-ox / size)), x1 = Math.min(Math.floor(w.box[2] / BLOCK), Math.floor((W - ox) / size));
     const y0 = Math.max(Math.floor((w.box[1] - 1) / BLOCK), Math.floor(-oy / size)), y1 = Math.min(Math.floor((w.box[3] + 1) / BLOCK), Math.floor((H - oy) / size));
     for (let y = y0; y <= y1; y++)for (let x = x0; x <= x1; x++) {

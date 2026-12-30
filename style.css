@@ -316,3 +316,13 @@ nav .art,#tip .art,#research .art{flex-shrink:0}
   #research .tree{height:40vh}
   #research .groups{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}
 }
+
+/* Leistungsmenü */
+#perf{position:absolute;z-index:20;left:50%;top:50%;translate:-50% -50%;width:min(640px,96vw);max-height:94vh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;background:#101729;border:3px solid #6f7bb8;box-shadow:8px 8px 0 #000}
+#perf[hidden]{display:none}
+#perf .head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#perf .perf-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:#0006}
+#perf .perf-row small{display:block;opacity:.7;font-size:12px}
+#perf .perf-row span{display:flex;gap:6px}
+#perf button.on{border-color:#ffc400;color:#ffc400}
+#perfbtn{position:absolute;top:10px;right:10px}

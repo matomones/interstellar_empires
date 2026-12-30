@@ -194,7 +194,7 @@ function scenery(x0, y0, x1, y1) {
     const cx = Math.floor(x * 9), cy = Math.floor(y * 9);
     for (let dy = -2; dy <= 1; dy++)for (let dx = -1; dx <= 1; dx++)if (taken.has((cx + dx) + "," + (cy + dy))) return false; return true
   };
-  for (let y = y0 - 1; y <= y1 + 1; y++) {
+  for (let y = y0 - 1; PERF.decor && y <= y1 + 1; y++) {
     const row = []; for (let x = x0 - 1; x <= x1 + 1; x++)row.push(...decorOf(x, y, p, s));
     for (const d of row.sort((a, b) => a.y - b.y)) {
       if (!free(d.x, d.y)) continue;

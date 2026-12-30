@@ -186,7 +186,7 @@ $("back").onclick=()=>show("menu");
 $("wipe").onclick=()=>{
   const label=$("wipe").lastChild;
   if(Date.now()>armed){armed=Date.now()+3000;label.textContent="Nochmal tippen";return}
-  armed=0;S=fresh();terrainRenderCache.clear();pendingTerrainTiles.clear();buildingMaps.clear();gridIndex.clear();buildingGroupsCache.clear();buildingTileCaches.clear();werkBlocks.clear();deckCache.clear();coverageCache.clear();werkCache.clear();supplyCache.clear();energyCache.clear();effects.length=0;terrains.clear();planets.forEach(o=>o.dirty=true);save();label.textContent="Gelöscht";
+  armed=0;S=fresh();terrainRenderCache.clear();pendingTerrainTiles.clear();buildingMaps.clear();gridIndex.clear();buildingGroupsCache.clear();buildingTileCaches.clear();werkBlocks.clear();clearLayers();deckCache.clear();coverageCache.clear();werkCache.clear();supplyCache.clear();energyCache.clear();effects.length=0;terrains.clear();planets.forEach(o=>o.dirty=true);save();label.textContent="Gelöscht";
 };
 let last=Date.now(),n=0;
 setInterval(()=>{const now=Date.now();produce(Math.min((now-last)/1000,SETTINGS.gameplay.maxProductionCatchUpSeconds));last=now;if(playing)ui();if(++n%SETTINGS.gameplay.saveEveryTicks===0)save()},SETTINGS.gameplay.resourceTickMs);

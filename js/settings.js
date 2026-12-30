@@ -591,6 +591,19 @@ const SETTINGS = {
   station: { platformSize: 3, pathWidth: 0.24, pathColor: "#59617a", lineColor: "#d8c15a" },
   // Tiefe im Sonnensystem: Nachtseite, Schattenwurf, Umlaufbahnen, Größe vorne/hinten.
   systemView: { nightAlpha: 0.75, shadowAlpha: 0.55, shadowLength: 4, orbitAlpha: 0.16, depthScale: 0.22, sunGlow: 40, closeShadow: 0.35 },
+  // Leistungsmenü: Voreinstellungen. start = Auswahl beim ersten Spielen.
+  performance: {
+    start: "Ausgewogen",
+    presets: {
+      "Schön": { animations: true, effects: true, cables: true, decor: true, resolution: 1, fps: 0 },
+      "Ausgewogen": { animations: true, effects: true, cables: true, decor: true, resolution: 1, fps: 60 },
+      "Schnell": { animations: false, effects: false, cables: false, decor: false, resolution: .75, fps: 60 }
+    },
+    // Speicher für fertige Gebäudebilder und Rechenzeit je Frame, um neue zu erzeugen.
+    cacheMegapixels: 40, buildBudgetMs: 8,
+    // Höchstzahl Gebäude mit Rauch/Funken gleichzeitig.
+    maxEmitters: 250
+  },
   // Spieltimer; Produktionszeit wird bei Tab-Pausen begrenzt nachgeholt.
   gameplay: {
     notificationDurationMs: 2500,

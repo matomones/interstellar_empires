@@ -391,9 +391,13 @@ function merged(k,key,list,block){
   whole.sort((a,b)=>a.oy-b.oy);
   cache.set(id,whole);return whole;
 }
+let drawnAt=0;
 function draw(){
   requestAnimationFrame(draw);
-  const r=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;
+  // Bildraten-Grenze aus dem Leistungsmenü
+  const time=performance.now();
+  if(typeof PERF!=="undefined"&&PERF.fps){if(time-drawnAt<1000/PERF.fps-2)return;drawnAt=time}
+  const r=typeof PERF!=="undefined"?pixelRatio():devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;
   if(cv.width!==Math.round(W*r)||cv.height!==Math.round(H*r)){cv.width=Math.round(W*r);cv.height=Math.round(H*r)}
   g.setTransform(r,0,0,r,0,0);g.imageSmoothingEnabled=false;g.fillStyle="#000";g.fillRect(0,0,W,H);
   if(!playing){
@@ -416,21 +420,24 @@ function draw(){
   platforms(g,decks);
   // Wellen auf jedem Wasserfeld der aktuellen Feinheit
   const n=3**buildLevel(),cell=zoom/n;
-  for(let y=Math.floor((camY-H/2/zoom)*n);y<=(camY+H/2/zoom)*n;y++)for(let x=Math.floor((camX-W/2/zoom)*n);x<=(camX+W/2/zoom)*n;x++){
+  if(PERF.animations&&PERF.effects)for(let y=Math.floor((camY-H/2/zoom)*n);y<=(camY+H/2/zoom)*n;y++)for(let x=Math.floor((camX-W/2/zoom)*n);x<=(camX+W/2/zoom)*n;x++){
     if((hash(x,y,2)*20+now/600)%20>=1||!tileAtBuildCell(x*9/n,y*9/n,buildLevel()).water)continue;
     const px=W/2+(x/n-camX)*zoom,py=H/2+(y/n-camY)*zoom;
     dot("#fff6",px+cell*.25,py+cell*.45,cell*.18);dot("#fff6",px+cell*.5,py+cell*.38,cell*.18);
   }
   if(buildLevel()===2)zeichneWerke(now);
+  // Nah herangezoomt kommen die normalen Gebäude aus den fertigen Blöcken
+  const cached=buildLevel()===2,emitters=cached?drawLayers(now,x0,y0,x1,y1):[];
   // Ein Feld Rand mehr, damit große Gebäude am Bildschirmrand nicht fehlen
   for(let y=y0-1;y<=y1+1;y++)for(let x=x0-1;x<=x1;x++){
     const list=groups.get(x+","+y);if(!list)continue;
     for(const item of merged(S.planet,x+","+y,list,9/3**buildLevel())){
       const size=zoom*item.pw,tall=zoom*item.ph;
+      if(cached&&item.b&&!dynamicBuilding(item.b))continue;
       // Teile eines Werks zeichnet zeichneWerke; hier nichts mehr dafür berechnen
       if(item.b&&!item.b.have.done&&buildLevel()===2&&werke(S.planet).byKey.get(item.b.gx+","+item.b.gy).felder.length>1)continue;
       let bx=W/2+(x+item.ox-camX)*zoom,by=H/2+(y+item.oy-camY)*zoom;
-      const b=item.b,speed=outputFactor(S.planet,BUILDINGS[item.k])*(b?powerOf(S.planet,b.gx+","+b.gy):1),time=b?(now+hash(b.gx,b.gy,4)*4000)*speed:0,frame=b&&size>=16?Math.floor(time/180)%4:0;
+      const b=item.b,speed=outputFactor(S.planet,BUILDINGS[item.k])*(b?powerOf(S.planet,b.gx+","+b.gy):1),time=b&&PERF.animations?(now+hash(b.gx,b.gy,4)*4000)*speed:0,frame=b&&size>=16?Math.floor(time/180)%4:0;
       const variant=b?hash(b.gx,b.gy,8):hash(x,y,8);
       const wheel=BUILDINGS[item.k].needsWater,row=variant*3|0;
       const away=b&&stationAway(S.planet,b.gx+","+b.gy),sheet=away?textureOf(item.k)+"_leer":sheetName(item.k,b?.have.dir);
@@ -442,12 +449,24 @@ function draw(){
       if(!b)continue;
       if(size<28)continue;
       const d=BUILDINGS[b.have.k],color=d.sparks,p=(time%900)/900;
-      if(!speed)continue;
+      if(!speed||!PERF.effects||!PERF.animations)continue;
       if(color)for(let i=0;i<3;i++)dot(color,bx+size*(.5+(i-1)*p*.4),by+size*(.8-Math.sin(p*3.14)*.3),size*.08);
       if(d.smoke)smoke.push([bx,by,time,size]);
     }
   }
-  drawCables();
+  // Funken und Rauch nur für sichtbare Gebäude
+  if(cached&&PERF.effects&&PERF.animations&&zoom/9>=28){
+    let shown=0;
+    for(const{item,x,y}of emitters){
+      const size=zoom*item.pw,px=W/2+(x-camX)*zoom,py=H/2+(y-camY)*zoom;
+      if(px>W||py>H+size||px<-size||py<-size)continue;
+      if(++shown>SETTINGS.performance.maxEmitters)break;
+      const d=BUILDINGS[item.k],time=now+hash(item.b.gx,item.b.gy,4)*4000,p=(time%900)/900;
+      if(d.sparks)for(let i=0;i<3;i++)dot(d.sparks,px+size*(.5+(i-1)*p*.4),py+size*(.8-Math.sin(p*3.14)*.3),size*.08);
+      if(d.smoke)smoke.push([px,py,time,size]);
+    }
+  }
+  if(PERF.cables)drawCables();
   drawRanges();
   for(const[px,py,time,size]of smoke)for(let i=0;i<3;i++){
     const p=(time/1600+i/3)%1;
@@ -457,7 +476,7 @@ function draw(){
   g.restore();
   vignette();
   drawLaunch();
-  drawEffects();
+  if(PERF.effects)drawEffects();else effects.length=0;
 }
 const pts=new Map();let stroke=null,moved=0,gesture=false;
 const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
@@ -567,7 +586,7 @@ const buildingMaps=new Map();
 const buildingGroupsCache=new Map();
 const buildingTileCaches=new Map();
 function invalidateBuildingMap(k){
-  deckCache.delete(k);coverageCache.clear();supplyCache.delete(k);energyCache.delete(k);werkCache.delete(k);buildingMaps.delete(k);buildingGroupsCache.delete(k);buildingTileCaches.delete(k);
+  if(typeof layerVersion!=="undefined")layerVersion++;deckCache.delete(k);coverageCache.clear();supplyCache.delete(k);energyCache.delete(k);werkCache.delete(k);buildingMaps.delete(k);buildingGroupsCache.delete(k);buildingTileCaches.delete(k);
   const planet=planets.find(o=>o.k===k);if(planet)planet.dirty=true;
 }
 // Plattformen ändern sich nur beim Bauen, nicht in jedem Bild

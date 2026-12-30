@@ -124,37 +124,44 @@ function energyTotals(planet) {
   }
   return { make, use: +use.toFixed(1), off };
 }
-// Steht die Kamera still, werden die Kabel je Animationsschritt nur einmal gezeichnet
-let cableKey = "", cableNet = null, cableLayers = [];
+// Kabel werden je Animationsschritt auf eine Fläche gezeichnet, die etwas größer als der Bildschirm ist.
+// Beim Scrollen wird sie nur verschoben und erst am Rand neu erzeugt.
+let cableKey = "", cableNet = null, cableView = null, cableLayers = [];
 // Kabel aus textures/effekte/kabel.png: Spalten = Stromfluss, Zeilen = Holz/Beton/Stahl/Energie
 function drawCables() {
   const E = SETTINGS.energy, u = zoom / BUILD_GRID_MAX, px = u / 48, image = img("effekte/kabel");
   if (!image) return;
-  // Anschlusspunkt: Texturpixel relativ zum 48er-Feld, umgerechnet auf das gezeichnete Bild
-  const point = o => {
-    const x = W / 2 - camX * zoom + o.cx * u, y = H / 2 - camY * zoom + o.cy * u, d = o.d;
-    const [ax, ay] = d.anchors?.[o.b.dir || 0] || d.anchor, r = spriteRect(d, x, y, o.w * u, o.h * u);
-    const [dx, dy, fw] = d.directions ? [-12, -12, 72] : [0, 48 - 48 * (d.aspect || 1), 48];
-    return [r.x + (ax - dx) / fw * r.w, r.y + (ay - dy) / fw * r.w];
-  };
-  const frame = Math.floor(performance.now() / E.cableFrameMs) % 4, height = Math.max(1.5, 6 * px * E.cableScale);
-  const net = energy(S.planet), r = devicePixelRatio || 1;
-  const key = [S.planet, camX, camY, zoom, cv.width, cv.height].join();
-  const still = key === cableKey && net === cableNet;
-  if (!still) { cableKey = key; cableNet = net; cableLayers = [] }
-  let o = g, layer = still ? cableLayers[frame] : null;
-  if (layer) { g.drawImage(layer, 0, 0, W, H); return }
-  if (still) {
-    layer = cableLayers[frame] = document.createElement("canvas"); layer.width = cv.width; layer.height = cv.height;
-    o = layer.getContext("2d"); o.setTransform(r, 0, 0, r, 0, 0); o.imageSmoothingEnabled = false;
+  const net = energy(S.planet), r = pixelRatio(), mx = Math.ceil(W * .2), my = Math.ceil(H * .2);
+  const key = [S.planet, zoom, W, H, r].join();
+  if (key !== cableKey || net !== cableNet || Math.abs(camX - cableView.x) * zoom > mx || Math.abs(camY - cableView.y) * zoom > my) {
+    cableKey = key; cableNet = net; cableView = { x: camX, y: camY }; cableLayers = [];
   }
-  o.save();
-  const left = (camX - W / 2 / zoom) * BUILD_GRID_MAX - 4, right = (camX + W / 2 / zoom) * BUILD_GRID_MAX + 4;
-  const top = (camY - H / 2 / zoom) * BUILD_GRID_MAX - 4, bottom = (camY + H / 2 / zoom) * BUILD_GRID_MAX + 4;
+  const frame = PERF.animations ? Math.floor(performance.now() / E.cableFrameMs) % 4 : 0;
+  let layer = cableLayers[frame];
+  if (!layer) {
+    layer = cableLayers[frame] = document.createElement("canvas");
+    layer.width = Math.ceil((W + 2 * mx) * r); layer.height = Math.ceil((H + 2 * my) * r);
+    paintCables(layer.getContext("2d"), image, net, frame, r, mx, my);
+  }
+  g.drawImage(layer, (cableView.x - camX) * zoom - mx, (cableView.y - camY) * zoom - my, layer.width / r, layer.height / r);
+}
+function paintCables(o, image, net, frame, r, mx, my) {
+  const E = SETTINGS.energy, u = zoom / BUILD_GRID_MAX, px = u / 48, view = cableView;
+  o.imageSmoothingEnabled = false;
+  // Anschlusspunkt: Texturpixel relativ zum 48er-Feld, umgerechnet auf das gezeichnete Bild
+  const point = c => {
+    const x = mx + W / 2 - view.x * zoom + c.cx * u, y = my + H / 2 - view.y * zoom + c.cy * u, d = c.d;
+    const [ax, ay] = d.anchors?.[c.b.dir || 0] || d.anchor, rect = spriteRect(d, x, y, c.w * u, c.h * u);
+    const [dx, dy, fw] = d.directions ? [-12, -12, 72] : [0, 48 - 48 * (d.aspect || 1), 48];
+    return [rect.x + (ax - dx) / fw * rect.w, rect.y + (ay - dy) / fw * rect.w];
+  };
+  const height = Math.max(1.5, 6 * px * E.cableScale);
+  const left = (view.x - (W / 2 + mx) / zoom) * BUILD_GRID_MAX - 4, right = (view.x + (W / 2 + mx) / zoom) * BUILD_GRID_MAX + 4;
+  const top = (view.y - (H / 2 + my) / zoom) * BUILD_GRID_MAX - 4, bottom = (view.y + (H / 2 + my) / zoom) * BUILD_GRID_MAX + 4;
   for (const [a, b] of net.cables) {
     if (Math.max(a.x, b.x) < left || Math.min(a.x, b.x) > right || Math.max(a.y, b.y) < top || Math.min(a.y, b.y) > bottom) continue;
     const [x1, y1] = point(a), [x2, y2] = point(b);
-    const tiers = [a, b].filter(o => o.d.mast).map(o => o.d.mast.cable), tier = tiers.length ? Math.min(...tiers) : 0;
+    const tiers = [a, b].filter(c => c.d.mast).map(c => c.d.mast.cable), tier = tiers.length ? Math.min(...tiers) : 0;
     const length = Math.hypot(x2 - x1, y2 - y1), sag = Math.min(E.cableMaxSag * px, length * E.cableSag);
     const parts = Math.max(1, Math.ceil(length / Math.max(8, 16 * px))), at = t => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t + 4 * sag * t * (1 - t)];
     const live = (net.of.get(b.key) || net.of.get(a.key))?.make > 0;
@@ -165,6 +172,4 @@ function drawCables() {
       o.drawImage(image, (live ? frame : 0) * 16, tier * 6, 16, 6, 0, -height / 2, long + .5, height);
     }
   }
-  o.restore();
-  if (layer) g.drawImage(layer, 0, 0, W, H);
 }

@@ -22,6 +22,7 @@
 <nav class="menu-actions" aria-label="Hauptmenü">
 <button id="play"><span class="menu-icon" aria-hidden="true">▶</span><span>Spielen</span><span class="menu-arrow" aria-hidden="true">›</span></button>
 <button id="testPlanetsOpen"><span class="menu-icon" aria-hidden="true">⌖</span><span>Dev-Menü</span><span class="menu-arrow" aria-hidden="true">›</span></button>
+<button id="perfOpen"><span class="menu-icon" aria-hidden="true">⚙</span><span>Leistung</span><span class="menu-arrow" aria-hidden="true">›</span></button>
 </nav>
 <button id="wipe"><span class="menu-icon" aria-hidden="true">▣</span><span>Speicher<br>löschen</span></button>
 </section>
@@ -31,13 +32,14 @@
 <section id="system" hidden><div id="orbits"></div><aside id="card" hidden></aside>
 <div class="row"><button id="back">Menü</button></div></section>
 <section id="galaxy" hidden><h2 id="gtitle">Galaxie</h2></section>
-<section id="hud" hidden><button id="labbox" title="Forschung (T)"></button><ul id="res"></ul><div id="quest"></div>
+<section id="hud" hidden><button id="labbox" title="Forschung (T)"></button><button id="perfbtn" title="Leistung">⚙</button><ul id="res"></ul><div id="quest"></div>
 <footer><div id="info"></div><div id="build"><nav id="tabs"></nav><nav id="bar"></nav></div></footer><div id="tip" hidden></div><div id="trans" role="dialog" aria-label="Transport-Station" hidden></div><div id="store" role="dialog" aria-label="Lager" hidden></div>
 <div id="research" role="dialog" aria-label="Forschung" hidden></div></section>
 <script src="js/settings.js"></script>
 <script src="js/settings_systeme.js"></script>
 <script src="js/data.js"></script>
 <script src="js/world.js"></script>
+<div id="perf" role="dialog" aria-label="Leistung" hidden></div>
 <script src="js/deko.js"></script>
 <script src="js/fusion.js"></script>
 <script src="js/game.js"></script>
@@ -52,5 +54,6 @@
 <script src="js/vorschau.js"></script>
 <script src="js/forschung.js"></script>
 <script src="js/menu.js"></script>
+<script src="js/leistung.js"></script>
 </body>
 </html>
